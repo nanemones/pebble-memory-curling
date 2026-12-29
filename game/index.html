@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pebble Memory Curling</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="rink-canvas"></canvas>
+
+  <!-- Top Wooden Club Hang-Board Scoreboard -->
+  <header id="hangboard" class="hangboard">
+    <div class="hb-left">
+      <div class="hb-end-pill">
+        <span class="hb-end-label">END</span>
+        <span id="hud-end" class="hb-end-val">1 / 4</span>
+      </div>
+      <div id="hud-fgz" class="hb-badge fgz-badge" title="5-Rock Free Guard Zone Active">FGZ</div>
+      <div id="hud-venue" class="hb-venue-tag">Highland Barn</div>
+    </div>
+
+    <div class="hb-board" aria-label="Club Hang-Board Scoreboard">
+      <div class="hb-row hb-header">
+        <div class="hb-team-col">CLUB</div>
+        <div id="hb-end-nums" class="hb-cards"></div>
+        <div class="hb-tot-col">TOT</div>
+      </div>
+
+      <div id="hb-row-red" class="hb-row team-row">
+        <div class="hb-team-col">
+          <span class="stone-dot red"></span>
+          <span class="team-name">HIGHLAND RED</span>
+          <span id="hammer-red" class="hammer-badge" title="Hammer (Last Rock Advantage)">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+              <path fill="currentColor" d="M2 19.6 4.4 22l9.2-9.2 1.8 1.8 2.8-2.8-1.4-1.4 3.6-3.6-2.8-2.8-3.6 3.6-1.4-1.4-2.8 2.8 1.8 1.8L2 19.6z"/>
+            </svg>
+            HAMMER
+          </span>
+          <span id="pips-red" class="rock-pips"></span>
+        </div>
+        <div id="hb-cards-red" class="hb-cards"></div>
+        <div id="score-red" class="hb-tot-col total-num red">0</div>
+      </div>
+
+      <div id="hb-row-gold" class="hb-row team-row">
+        <div class="hb-team-col">
+          <span class="stone-dot gold"></span>
+          <span class="team-name">NORDIC GOLD</span>
+          <span id="hammer-gold" class="hammer-badge hidden" title="Hammer (Last Rock Advantage)">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+              <path fill="currentColor" d="M2 19.6 4.4 22l9.2-9.2 1.8 1.8 2.8-2.8-1.4-1.4 3.6-3.6-2.8-2.8-3.6 3.6-1.4-1.4-2.8 2.8 1.8 1.8L2 19.6z"/>
+            </svg>
+            HAMMER
+          </span>
+          <span id="pips-gold" class="rock-pips"></span>
+        </div>
+        <div id="hb-cards-gold" class="hb-cards"></div>
+        <div id="score-gold" class="hb-tot-col total-num gold">0</div>
+      </div>
+    </div>
+
+    <div class="hb-actions">
+      <button id="btn-cam" class="icon-btn" title="Toggle Camera (C)">CAM</button>
+      <button id="btn-mute" class="icon-btn" title="Toggle Audio (M)">SFX</button>
+      <button id="btn-menu" class="icon-btn" title="Match Menu">MENU</button>
+    </div>
+  </header>
+
+  <!-- Floating Tactical Callout Banner -->
+  <div id="callout" class="callout hidden">
+    <span id="callout-title" class="callout-title"></span>
+    <span id="callout-sub" class="callout-sub"></span>
+  </div>
+
+  <!-- Sleek Left Full-Sheet Strip Radar -->
+  <aside id="radar-wrap" class="radar-wrap">
+    <div class="radar-title">SHEET</div>
+    <canvas id="radar-canvas" width="76" height="304"></canvas>
+    <div class="radar-legend">
+      <span class="rl-swatch"></span>
+      <span>PEBBLE LANE</span>
+    </div>
+  </aside>
+
+  <!-- Bottom Shot & Sweep Control Bar -->
+  <footer id="controls-bar" class="controls-bar">
+    <div class="ctrl-section turn-section">
+      <div class="ctrl-label">HANDLE TURN</div>
+      <div class="turn-toggle">
+        <button id="btn-outturn" class="turn-btn" data-turn="-1">↺ OUT</button>
+        <button id="btn-inturn" class="turn-btn active" data-turn="1">↻ IN-TURN</button>
+      </div>
+    </div>
+
+    <div class="ctrl-section weight-section">
+      <div class="ctrl-label-row">
+        <span class="ctrl-label">WEIGHT ZONE</span>
+        <span id="hud-weight-readout" class="weight-readout">DRAW WEIGHT • 2.39 m/s</span>
+      </div>
+      <div class="weight-zones" id="weight-zones">
+        <button class="wz-btn" data-norm="0.24">GUARD</button>
+        <button class="wz-btn active" data-norm="0.45">DRAW</button>
+        <button class="wz-btn" data-norm="0.60">BACK</button>
+        <button class="wz-btn" data-norm="0.78">HACK</button>
+        <button class="wz-btn" data-norm="0.96">PEEL</button>
+      </div>
+      <input id="weight-slider" type="range" min="0" max="1" step="0.005" value="0.45" aria-label="Delivery Weight">
+    </div>
+
+    <div class="ctrl-section sweep-section">
+      <div class="ctrl-label-row">
+        <span class="ctrl-label">SWEEP / PEBBLE MEMORY</span>
+        <span id="hud-sweep-label" class="sweep-readout">READY</span>
+      </div>
+      <div class="sweep-meter-track">
+        <div id="sweep-meter-fill" class="sweep-meter-fill"></div>
+      </div>
+      <div class="action-row">
+        <button id="btn-deliver" class="primary-btn">DELIVER STONE</button>
+        <button id="btn-sweep" class="sweep-btn hidden">HOLD TO SWEEP!</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Offset End Measure & Match Summary Card (Right-aligned so Button & Caliper stay crystal clear!) -->
+  <section id="summary-card" class="summary-card hidden">
+    <div id="sum-kicker" class="sum-kicker">END 6 COMPLETE</div>
+    <h2 id="sum-title" class="sum-title">HIGHLAND RED +2</h2>
+    <p id="sum-detail" class="sum-detail">Shot Rock 12cm • Brass Caliper Verified</p>
+    <div id="sum-scores" class="sum-scores"></div>
+    <div class="sum-actions">
+      <button id="btn-next-end" class="primary-btn">NEXT END</button>
+      <button id="btn-replay-menu" class="secondary-btn">CLUB MENU</button>
+    </div>
+  </section>
+
+  <!-- Main Club Title & Mode Menu -->
+  <div id="menu-overlay" class="menu-overlay">
+    <div class="menu-card">
+      <div class="menu-crest">EST. 1924 • PEBBLE MEMORY CURLING</div>
+      <h1 class="menu-title">PEBBLE MEMORY<br><span>CURLING</span></h1>
+      <p class="menu-pitch">
+        Every sweep polishes a <strong>persistent mirror-smooth track</strong> into the pebbled ice —
+        accelerating and straightening every stone that rides your polished lane for the rest of the End.
+      </p>
+
+      <div class="menu-grid">
+        <div class="menu-col">
+          <div class="menu-sec-label">SELECT MATCH MODE</div>
+          <button class="mode-btn" data-mode="quick">
+            <strong>4-End Quick Bonspiel</strong>
+            <span>vs Tactical Skip AI • Hammer &amp; 5-Rock FGZ</span>
+          </button>
+          <button class="mode-btn" data-mode="full">
+            <strong>8-End Championship Match</strong>
+            <span>Full club hang-board match vs Skip AI</span>
+          </button>
+          <button class="mode-btn" data-mode="pvp">
+            <strong>2-Player Local Pass &amp; Play</strong>
+            <span>Highland Red vs Nordic Gold on one sheet</span>
+          </button>
+
+          <div class="menu-sec-label" style="margin-top:12px;">CHARACTER RINKS</div>
+          <div id="venue-picker" class="venue-picker"></div>
+        </div>
+
+        <div class="menu-col">
+          <div class="menu-sec-label">6 TACTICAL SHOT CHALLENGES</div>
+          <div id="challenge-list" class="challenge-list"></div>
+        </div>
+      </div>
+
+      <div class="menu-footer">
+        <span>Drag/Click Ice to Aim • W/S Weight • Q/E Turn • Space Deliver &amp; Hold to Sweep</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
