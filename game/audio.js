@@ -1,130 +1,82 @@
-// 100% Procedural Web Audio API synthesizer for curling soundscape:
-// granite-on-pebble rumble, rhythmic broom swish, sharp granite clack, brass bell & applause.
+// 100% Procedural Web Audio API synthesizer:
+// granite-on-pebble rumble, rhythmic broom swish, resonant granite clack & scoring brass bell.
 
 export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.rumbleGain = null;
-    this.rumbleFilter = null;
-    this.sweepGain = null;
-    this.sweepFilter = null;
-    this.noiseBuffer = null;
+    this.rumbleGain = null; this.rumbleFilter = null;
+    this.sweepGain = null; this.sweepFilter = null;
     this.sweepPhase = 0;
   }
 
   unlock() {
     if (this.muted) return;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
-      this.initContinuousNodes();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      this.ctx = new Ctx();
+      this.initNodes();
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
   }
 
-  initContinuousNodes() {
-    const ctx = this.ctx;
-    const len = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
+  initNodes() {
+    const ctx = this.ctx, len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
     let last = 0;
     for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      last = (last + 0.04 * white) / 1.04;
-      data[i] = last * 2.8 + white * 0.25;
+      const w = Math.random() * 2 - 1;
+      last = (last + 0.04 * w) / 1.04;
+      ch[i] = last * 2.8 + w * 0.25;
     }
-    this.noiseBuffer = buf;
 
-    // Continuous low granite-on-pebble rumble
-    const rumbleSrc = ctx.createBufferSource();
-    rumbleSrc.buffer = buf;
-    rumbleSrc.loop = true;
-    this.rumbleFilter = ctx.createBiquadFilter();
-    this.rumbleFilter.type = 'bandpass';
-    this.rumbleFilter.frequency.value = 115;
-    this.rumbleFilter.Q.value = 1.6;
-    this.rumbleGain = ctx.createGain();
-    this.rumbleGain.gain.value = 0;
-    rumbleSrc.connect(this.rumbleFilter).connect(this.rumbleGain).connect(ctx.destination);
-    rumbleSrc.start();
-
-    // Continuous rhythmic broom-on-ice swish
-    const sweepSrc = ctx.createBufferSource();
-    sweepSrc.buffer = buf;
-    sweepSrc.loop = true;
-    this.sweepFilter = ctx.createBiquadFilter();
-    this.sweepFilter.type = 'bandpass';
-    this.sweepFilter.frequency.value = 1850;
-    this.sweepFilter.Q.value = 1.4;
-    this.sweepGain = ctx.createGain();
-    this.sweepGain.gain.value = 0;
-    sweepSrc.connect(this.sweepFilter).connect(this.sweepGain).connect(ctx.destination);
-    sweepSrc.start();
+    const mkLoop = (freq, q) => {
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = freq; flt.Q.value = q;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(flt).connect(g).connect(ctx.destination); src.start();
+      return [flt, g];
+    };
+    [this.rumbleFilter, this.rumbleGain] = mkLoop(115, 1.6);
+    [this.sweepFilter, this.sweepGain] = mkLoop(1850, 1.4);
   }
 
-  /** Update continuous granite glide rumble and rhythmic broom sweeping. */
   updateMotion(maxSpeed, sweepIntensity, polishLevel, dt) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime, spd = Math.min(1, maxSpeed / 3.4);
+    const rVol = spd > 0.02 ? (0.04 + spd * 0.16) * (1 - polishLevel * 0.28) : 0;
+    this.rumbleGain.gain.setTargetAtTime(rVol, now, 0.05);
+    this.rumbleFilter.frequency.setTargetAtTime(85 + spd * 130 + polishLevel * 45, now, 0.06);
 
-    // Granite rumble drops slightly in roughness on mirror-polished Pebble Memory tracks!
-    const normSpd = Math.min(1, maxSpeed / 3.4);
-    const rumbleVol = normSpd > 0.02 ? (0.04 + normSpd * 0.16) * (1 - polishLevel * 0.28) : 0;
-    this.rumbleGain.gain.setTargetAtTime(rumbleVol, now, 0.05);
-    this.rumbleFilter.frequency.setTargetAtTime(85 + normSpd * 130 + polishLevel * 45, now, 0.06);
-
-    // Rhythmic back-and-forth broom swishing
     this.sweepPhase += dt * (11 + sweepIntensity * 11);
     const stroke = 0.45 + 0.55 * Math.abs(Math.sin(this.sweepPhase));
-    const swVol = sweepIntensity > 0.04 ? sweepIntensity * stroke * 0.18 : 0;
-    this.sweepGain.gain.setTargetAtTime(swVol, now, 0.03);
+    this.sweepGain.gain.setTargetAtTime(sweepIntensity > 0.04 ? sweepIntensity * stroke * 0.18 : 0, now, 0.03);
     this.sweepFilter.frequency.setTargetAtTime(1450 + stroke * 1200, now, 0.03);
   }
 
-  /** Crisp Scottish granite-on-granite clack. */
   playClack(impactSpeed = 1.5) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const power = Math.min(1, Math.max(0.18, impactSpeed / 2.8));
-
-    // Dual resonant ceramic/granite ping + crisp transient click
-    const freqs = [1180 + Math.random() * 140, 2420 + Math.random() * 240];
-    for (let i = 0; i < freqs.length; i++) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = i === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freqs[i], now);
-      osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.62, now + 0.09);
-      gain.gain.setValueAtTime(power * (i === 0 ? 0.28 : 0.16), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.1);
-    }
+    const ctx = this.ctx, now = ctx.currentTime, p = Math.min(1, Math.max(0.18, impactSpeed / 2.8));
+    [1180 + Math.random() * 140, 2420 + Math.random() * 240].forEach((f, i) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = i ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.62, now + 0.09);
+      g.gain.setValueAtTime(p * (i ? 0.16 : 0.28), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      osc.connect(g).connect(ctx.destination); osc.start(now); osc.stop(now + 0.1);
+    });
   }
 
-  /** Warm club brass bell & brief applause on End score. */
   playScoreBell(points = 1) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const notes = points >= 2 ? [523.25, 659.25, 783.99] : [523.25, 659.25];
-    notes.forEach((freq, idx) => {
-      const t = now + idx * 0.11;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.16, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.68);
+    const ctx = this.ctx, now = ctx.currentTime;
+    (points >= 2 ? [523.25, 659.25, 783.99] : [523.25, 659.25]).forEach((f, i) => {
+      const t = now + i * 0.11, osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+      osc.connect(g).connect(ctx.destination); osc.start(t); osc.stop(t + 0.68);
     });
   }
 

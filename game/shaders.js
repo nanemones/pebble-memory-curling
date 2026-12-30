@@ -1,6 +1,7 @@
-// Custom GLSL Pebbled Ice & Pebble Memory Shader.
-// Renders under-ice rings/lines, crystalline pebble micro-texture,
-// persistent glassy Pebble Memory polished lanes (R), and luminous active broom trails (G).
+// Custom GLSL Translucent Pebbled Ice & Two-Way Pebble Memory Shader.
+// Features sub-surface ring parallax (frozen 2 inches under ice), warm overhead lamp
+// specular reflections along swept Mirror Fast Lanes, Frosted Seam Edge ridges,
+// luminous active broom trails, and [I] Ice-Reader Pebble Lens chevrons!
 
 const THREE = window.THREE;
 
@@ -23,6 +24,7 @@ uniform vec3 uIceTint;
 uniform vec3 uLampColor;
 uniform vec3 uCamPos;
 uniform float uTime;
+uniform float uIceLens;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 
@@ -32,9 +34,8 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
-float pebbleNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
+float pNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(
     mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
@@ -44,45 +45,65 @@ float pebbleNoise(vec2 p) {
 }
 
 void main() {
-  vec3 baseCol = texture2D(uSheetTex, vUv).rgb * uIceTint;
-  vec4 field = texture2D(uIceField, vec2(vUv.x, 1.0 - vUv.y));
-  float polish = field.r; // Persistent Pebble Memory polished lane (0..1)
-  float wet = field.g;    // Active broom melt-water brush trail (0..1)
+  vec3 V = normalize(uCamPos - vWorldPos);
+  // Subtle sub-surface parallax so house rings & club crest sit visibly beneath 2" of clear ice
+  vec2 iceDepthOffset = vec2(-V.x / 4.75, V.z / 25.0) * 0.022;
+  vec3 baseCol = texture2D(uSheetTex, clamp(vUv + iceDepthOffset, 0.001, 0.999)).rgb * uIceTint;
 
-  // Crystalline pebble micro-relief (smoothed into glass inside polished lanes)
-  vec2 pCoord = vWorldPos.xz * 26.0;
-  float grain = pebbleNoise(pCoord) * 0.65 + pebbleNoise(pCoord * 2.4 + 11.7) * 0.35;
-  float smoothAmt = clamp(polish * 0.85 + wet * 0.65, 0.0, 0.94);
+  vec2 fUv = vec2(vUv.x, 1.0 - vUv.y);
+  vec4 field = texture2D(uIceField, fUv);
+  float polish = field.r; // Persistent Mirror Fast Lane
+  float wet = field.g;    // Active broom melt-water brush trail
+
+  // Compute Frost Seam Edge ridge gradient from left/right neighbors in uIceField
+  float pL = texture2D(uIceField, fUv + vec2(-0.018, 0.0)).r;
+  float pR = texture2D(uIceField, fUv + vec2(0.018, 0.0)).r;
+  float seamGrad = clamp(abs(pL - pR) * 2.4, 0.0, 1.0);
+
+  // Fine crystalline pebble frost micro-relief (smoothed into mirror glass inside swept lanes)
+  vec2 pCoord = vWorldPos.xz * 28.0;
+  float grain = pNoise(pCoord) * 0.62 + pNoise(pCoord * 2.6 + 11.7) * 0.38;
+  float smoothAmt = clamp(polish * 0.88 + wet * 0.65, 0.0, 0.95);
   float relief = (grain - 0.5) * (1.0 - smoothAmt);
 
-  vec3 N = normalize(vec3(relief * 0.14, 1.0, (pebbleNoise(pCoord + 3.1) - 0.5) * 0.14 * (1.0 - smoothAmt)));
-  vec3 V = normalize(uCamPos - vWorldPos);
-  vec3 L1 = normalize(vec3(2.8, 9.5, 4.4) - vWorldPos);
-  vec3 L2 = normalize(vec3(-2.8, 9.0, -2.0) - vWorldPos);
-  float shininess = mix(20.0, 84.0, clamp(polish + wet * 0.5, 0.0, 1.0));
-  float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), shininess) * 0.48
-             + pow(max(dot(N, normalize(L2 + V)), 0.0), shininess) * 0.36;
+  vec3 N = normalize(vec3(relief * 0.16, 1.0, (pNoise(pCoord + 3.1) - 0.5) * 0.16 * (1.0 - smoothAmt)));
+  vec3 L1 = normalize(vec3(2.6, 8.8, 3.8) - vWorldPos);
+  vec3 L2 = normalize(vec3(-2.6, 8.5, -1.6) - vWorldPos);
+  float shininess = mix(18.0, 96.0, clamp(polish + wet * 0.55, 0.0, 1.0));
+  float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), shininess) * 0.52
+             + pow(max(dot(N, normalize(L2 + V)), 0.0), shininess) * 0.40;
 
-  // Warm rinkside lamp bounce near sideboards
-  float edgeGlow = smoothstep(1.35, 2.38, abs(vWorldPos.x));
-  vec3 warmBounce = uLampColor * edgeGlow * (0.72 + 0.28 * sin(vWorldPos.z * 1.45)) * 0.13;
-  vec3 col = baseCol + vec3(relief * 0.05) + warmBounce;
+  // Warm rinkside pendant/lantern lamp bounce reflected off the ice edges & polished mirror lanes!
+  float lampWave = 0.68 + 0.32 * sin(vWorldPos.z * 1.65);
+  float edgeGlow = smoothstep(1.25, 2.38, abs(vWorldPos.x));
+  vec3 warmEdge = uLampColor * edgeGlow * lampWave * 0.16;
 
-  // Persistent Pebble Memory Lane: crisp translucent icy-teal mirror sheen without blowing out rings!
-  float pMask = smoothstep(0.08, 0.85, polish);
-  float pEdge = smoothstep(0.06, 0.26, polish) * (1.0 - smoothstep(0.32, 0.72, polish));
-  vec3 glassTint = mix(baseCol * vec3(0.84, 0.97, 1.04), vec3(0.45, 0.86, 0.98), 0.32);
-  col = mix(col, glassTint, pMask * 0.68);
-  col += vec3(0.28, 0.76, 0.96) * pEdge * 0.28;
-  col += vec3(0.75, 0.94, 1.0) * spec * (0.10 + pMask * 0.34);
+  vec3 col = baseCol + vec3(relief * 0.055) + warmEdge;
 
-  // Active Sweep Melt-Water Brush Trail: bright shimmering icy-cyan scrub marks!
+  // Mirror Fast Lane (Persistent Pebble Memory) + Warm Reflected Lamp Sheen
+  float pMask = smoothstep(0.08, 0.84, polish);
+  vec3 mirrorCol = mix(baseCol * vec3(0.84, 0.96, 1.04), vec3(0.36, 0.82, 0.97), 0.28 + uIceLens * 0.12);
+  col = mix(col, mirrorCol, pMask * (0.58 + uIceLens * 0.12));
+  // Golden overhead lamp sheen reflected cleanly along smooth polished lanes without blowing out rings
+  col += mix(vec3(0.76, 0.92, 1.0), uLampColor, 0.55) * pMask * lampWave * (0.09 + spec * 0.38);
+
+  // Frosted Seam Edge Ridge highlighting ("Ride the Seam" boundary!)
+  vec3 seamCol = mix(vec3(0.30, 0.82, 1.0), vec3(1.0, 0.84, 0.38), uIceLens * 0.72);
+  col += seamCol * seamGrad * (0.22 + uIceLens * 0.32);
+
+  // [I] Ice-Reader Pebble Lens directional glide chevrons inside swept fast lanes!
+  if (uIceLens > 0.05 && pMask > 0.16) {
+    float chev = smoothstep(0.80, 0.96, sin((vWorldPos.z * 5.2 + abs(fract(vWorldPos.x * 1.4) - 0.5) * 3.0) + uTime * 2.5));
+    col += vec3(0.28, 0.92, 1.0) * chev * pMask * uIceLens * 0.22;
+  }
+
+  // Active Sweep Melt-Water Brush Trail: bright icy-cyan scrub marks + frost sparkle!
   float wMask = smoothstep(0.06, 0.84, wet);
-  float scrub = 0.5 + 0.5 * sin(vWorldPos.z * 42.0 + sin(vWorldPos.x * 18.0) * 2.2 - uTime * 8.0);
-  float sparkle = pow(hash21(floor(vWorldPos.xz * 34.0) + floor(uTime * 5.0)), 12.0);
-  vec3 wetCol = mix(vec3(0.38, 0.88, 1.0), vec3(0.92, 0.99, 1.0), 0.45 + scrub * 0.4);
-  col = mix(col, wetCol, wMask * 0.55);
-  col += vec3(0.55, 0.92, 1.0) * wMask * (0.18 + scrub * 0.14 + sparkle * 0.65);
+  float scrub = 0.5 + 0.5 * sin(vWorldPos.z * 44.0 + sin(vWorldPos.x * 19.0) * 2.2 - uTime * 8.0);
+  float sparkle = pow(hash21(floor(vWorldPos.xz * 36.0) + floor(uTime * 5.0)), 11.0);
+  vec3 wetCol = mix(vec3(0.34, 0.88, 1.0), vec3(0.95, 1.0, 1.0), 0.48 + scrub * 0.38);
+  col = mix(col, wetCol, wMask * 0.58);
+  col += vec3(0.62, 0.94, 1.0) * wMask * (0.20 + scrub * 0.15 + sparkle * 0.72);
 
   float endShade = smoothstep(21.5, 19.2, vWorldPos.z) * smoothstep(-3.7, -2.5, vWorldPos.z);
   gl_FragColor = vec4(col * (0.88 + 0.12 * endShade), 1.0);
@@ -98,6 +119,7 @@ export function createIceMaterial(sheetTex, fieldTex, venue) {
       uLampColor: { value: new THREE.Color(venue.lampColor) },
       uCamPos: { value: new THREE.Vector3(0, 10, 4) },
       uTime: { value: 0 },
+      uIceLens: { value: 0 },
     },
     vertexShader: ICE_VERT,
     fragmentShader: ICE_FRAG,

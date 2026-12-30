@@ -1,11 +1,11 @@
 // Authentic Curling Club Hang-Board Scoreboard, Full-Sheet Strip Radar,
-// Weight/Turn/Sweep HUD Controller, Tactical Callouts & Venue/Challenge Menu.
+// Hog-to-Hog Split Stopwatch, [I] Ice Lens toggle, Weight/Turn/Sweep HUD & 12-Puzzle Menu.
 
 import { SHEET_HALF_W, SHEET_MIN_Z, SHEET_LEN } from './iceField.js';
 import {
   TEE_Z, BACK_LINE_Z, HOG_FAR_Z, DELIVERY_Z,
   HOUSE_R12, HOUSE_R8, HOUSE_R4, BUTTON_R,
-  normToSpeed, weightLabelForNorm,
+  normToSpeed, weightLabelForNorm, hogToHogSeconds,
 } from './physics.js';
 import { CHALLENGES } from './rules.js';
 import { VENUES, VENUE_ORDER } from './venues.js';
@@ -16,7 +16,7 @@ export class HudController {
   constructor(callbacks) {
     this.cb = callbacks;
     this.el = {
-      end: $('hud-end'), fgz: $('hud-fgz'), venue: $('hud-venue'),
+      end: $('hud-end'), fgz: $('hud-fgz'), venue: $('hud-venue'), split: $('hud-split'),
       endNums: $('hb-end-nums'), cardsRed: $('hb-cards-red'), cardsGold: $('hb-cards-gold'),
       scoreRed: $('score-red'), scoreGold: $('score-gold'),
       hammerRed: $('hammer-red'), hammerGold: $('hammer-gold'),
@@ -28,7 +28,7 @@ export class HudController {
       sweepLabel: $('hud-sweep-label'), sweepFill: $('sweep-meter-fill'),
       btnOutTurn: $('btn-outturn'), btnInTurn: $('btn-inturn'),
       btnDeliver: $('btn-deliver'), btnSweep: $('btn-sweep'),
-      btnCam: $('btn-cam'), btnMute: $('btn-mute'), btnMenu: $('btn-menu'),
+      btnLens: $('btn-lens'), btnCam: $('btn-cam'), btnMute: $('btn-mute'), btnMenu: $('btn-menu'),
       summaryCard: $('summary-card'), sumKicker: $('sum-kicker'), sumTitle: $('sum-title'),
       sumDetail: $('sum-detail'), sumScores: $('sum-scores'),
       btnNextEnd: $('btn-next-end'), btnReplayMenu: $('btn-replay-menu'),
@@ -52,6 +52,7 @@ export class HudController {
     this.el.btnSweep.addEventListener('pointerdown', (e) => { e.preventDefault(); this.cb.onSweepHold(true); });
     window.addEventListener('pointerup', () => this.cb.onSweepHold(false));
     this.el.btnSweep.addEventListener('pointerleave', () => this.cb.onSweepHold(false));
+    this.el.btnLens.addEventListener('click', () => this.cb.onToggleLens());
     this.el.btnCam.addEventListener('click', () => this.cb.onToggleCamera());
     this.el.btnMute.addEventListener('click', () => { this.el.btnMute.textContent = this.cb.onToggleMute() ? 'MUTE' : 'SFX'; });
     this.el.btnMenu.addEventListener('click', () => this.showMenu(true));
@@ -68,8 +69,7 @@ export class HudController {
       const v = VENUES[id];
       const btn = document.createElement('button');
       btn.className = `venue-btn${id === this.selectedVenue ? ' selected' : ''}`;
-      btn.textContent = v.short;
-      btn.title = v.subtitle;
+      btn.textContent = v.short; btn.title = v.subtitle;
       btn.addEventListener('click', () => {
         this.selectedVenue = id;
         this.el.venuePicker.querySelectorAll('.venue-btn').forEach((b) => b.classList.remove('selected'));
@@ -89,10 +89,11 @@ export class HudController {
   }
 
   showMenu(visible) { this.el.menuOverlay.classList.toggle('hidden', !visible); }
+  setLensActive(on) { this.el.btnLens.classList.toggle('active', on); }
 
   updateScoreboard(rules, venue) {
     const cols = Math.max(rules.totalEnds, rules.end, 8);
-    this.el.end.textContent = rules.mode === 'challenge' ? `SHOT ${rules.challengeIndex + 1}/6` : `${rules.end} / ${rules.totalEnds}`;
+    this.el.end.textContent = rules.mode === 'challenge' ? `PUZZLE ${rules.challengeIndex + 1}/12` : `${rules.end} / ${rules.totalEnds}`;
     this.el.fgz.classList.toggle('hidden', !rules.isFreeGuardZoneActive);
     this.el.venue.textContent = venue.short;
     this.el.hammerRed.classList.toggle('hidden', rules.hammer !== 'red');
@@ -120,11 +121,15 @@ export class HudController {
     this.el.pipsGold.innerHTML = pips('gold', rem.gold);
   }
 
-  updateControls({ phase, turn, weightNorm, sweepIntensity, memoryBoost, canControl, turnLabel }) {
+  updateControls({ phase, turn, weightNorm, sweepIntensity, memoryBoost, canControl, turnLabel, splitSec }) {
     this.el.btnInTurn.classList.toggle('active', turn > 0);
     this.el.btnOutTurn.classList.toggle('active', turn < 0);
     this.el.weightSlider.value = String(weightNorm);
-    this.el.weightReadout.textContent = `${weightLabelForNorm(weightNorm)} WEIGHT • ${normToSpeed(weightNorm).toFixed(2)} m/s`;
+
+    const label = weightLabelForNorm(weightNorm);
+    const estSplit = splitSec ?? hogToHogSeconds(normToSpeed(weightNorm));
+    this.el.weightReadout.textContent = `${label} • ${estSplit.toFixed(1)}s SPLIT`;
+    this.el.split.textContent = `${estSplit.toFixed(1)}s • ${label}`;
 
     let best = null, diff = 99;
     this.el.weightZones.querySelectorAll('.wz-btn').forEach((b) => {
@@ -178,9 +183,7 @@ export class HudController {
     const toY = (z) => ((z - SHEET_MIN_Z) / SHEET_LEN) * H;
     const sx = W / (SHEET_HALF_W * 2), sy = H / SHEET_LEN;
 
-    ctx.fillStyle = '#e7f2f8';
-    ctx.fillRect(0, 0, W, H);
-
+    ctx.fillStyle = '#e7f2f8'; ctx.fillRect(0, 0, W, H);
     const samples = iceField.getRadarSamples(16, 64);
     const cw = W / samples.cols, ch = H / samples.rows;
     for (let r = 0; r < samples.rows; r++) {
@@ -199,12 +202,10 @@ export class HudController {
     };
     ring(HOUSE_R12, '#1c5394'); ring(HOUSE_R8, '#f5fafd'); ring(HOUSE_R4, '#c42b27'); ring(BUTTON_R, '#ffffff');
 
-    ctx.strokeStyle = 'rgba(26,46,68,0.45)'; ctx.lineWidth = 1;
-    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(26,46,68,0.45)'; ctx.lineWidth = 1; ctx.beginPath();
     ctx.moveTo(W * 0.5, 0); ctx.lineTo(W * 0.5, H);
     ctx.moveTo(0, toY(TEE_Z)); ctx.lineTo(W, toY(TEE_Z));
-    ctx.moveTo(0, toY(BACK_LINE_Z)); ctx.lineTo(W, toY(BACK_LINE_Z));
-    ctx.stroke();
+    ctx.moveTo(0, toY(BACK_LINE_Z)); ctx.lineTo(W, toY(BACK_LINE_Z)); ctx.stroke();
 
     ctx.fillStyle = '#c42b27';
     ctx.fillRect(0, toY(HOG_FAR_Z) - 1, W, 2.5);
