@@ -1,6 +1,6 @@
-// Persistent Pebble Memory & Melt-Water Ice Field (Two-Way Living Ice).
-// Sweeping polishes a persistent Mirror Fast Lane in the center AND leaves subtle frosted
-// Seam Ridges along its edges — grazing a seam hooks subsequent stones around guards!
+// Persistent Two-Way Pebble Memory & Per-Venue Living Ice Field.
+// Tracks Mirror Fast-Lane polish (R), active broom melt-water (G), per-End pebble (B),
+// asymmetrical Frost Seam edge-hook gradients, and venue sun-side melt bias.
 
 export const SHEET_HALF_W = 2.375;
 export const SHEET_MIN_Z = -3.65;
@@ -15,28 +15,32 @@ export class IceField {
     this.width = GRID_W;
     this.height = GRID_H;
     const n = GRID_W * GRID_H;
-    this.polish = new Float32Array(n); // Persistent Mirror Fast Lane (0..1)
-    this.wet = new Float32Array(n);    // Transient luminous broom melt-water (0..1)
-    this.pebble = new Float32Array(n); // Per-End crystalline pebble seed (0..1)
+    this.polish = new Float32Array(n);
+    this.wet = new Float32Array(n);
+    this.pebble = new Float32Array(n);
     this.texData = new Uint8Array(n * 4);
     this.dirty = true;
-    this.totalSweptArea = 0;
+    this.decelMul = 1.0;
+    this.curlMul = 1.0;
+    this.sunSide = 0; // +1 for Alpine Glass Pavilion sunlit right wing
     this.repebble(1);
+  }
+
+  setVenueProfile(venue) {
+    this.decelMul = venue.decelMul ?? 1.0;
+    this.curlMul = venue.curlMul ?? 1.0;
+    this.sunSide = venue.sunSide ?? 0;
   }
 
   repebble(seed = 1) {
     let s = (seed * 2654435761) >>> 0;
-    const next = () => {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
+    const next = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
     this.polish.fill(0);
     this.wet.fill(0);
     for (let i = 0; i < this.pebble.length; i++) {
       const nx = ((i % GRID_W) / (GRID_W - 1)) * 2 - 1;
-      this.pebble[i] = Math.min(1, Math.max(0, 0.54 + (next() - 0.5) * 0.36 + 0.07 * nx * nx));
+      this.pebble[i] = Math.min(1, Math.max(0, 0.54 + (next() - 0.5) * 0.34 + 0.06 * nx * nx));
     }
-    this.totalSweptArea = 0;
     this.syncTexture();
   }
 
@@ -60,23 +64,18 @@ export class IceField {
     const polish = bl(this.polish);
     const wet = bl(this.wet);
     const pebble = bl(this.pebble);
-    const glide = Math.min(1, polish * 0.74 + wet * 0.65);
-    return { polish, wet, pebble, glide };
+    // Alpine Glass Pavilion right-wing sunlit melt bonus
+    const sunMelt = this.sunSide > 0 ? Math.max(0, Math.min(0.24, (x - 0.25) * 0.14)) : 0;
+    const glide = Math.min(1, polish * 0.74 + wet * 0.65 + sunMelt);
+    return { polish, wet, pebble, sunMelt, glide };
   }
 
-  /**
-   * Sample center + left/right running-band contact points (±0.095m perpendicular to travel)
-   * to compute authentic Frost Seam Edge-Hook differential!
-   * Positive seamDiff => right edge has MORE drag (fresh frost) than left edge => hooks right (+right).
-   */
   sampleWithSeam(x, z, rightX, rightZ) {
     const center = this.sample(x, z);
     const span = 0.11;
     const left = this.sample(x - rightX * span, z - rightZ * span);
     const right = this.sample(x + rightX * span, z + rightZ * span);
-    // Higher glide on left than right -> right side drags more -> stone hooks toward right!
-    const seamBias = (left.polish - right.polish);
-    return { ...center, seamBias };
+    return { ...center, seamBias: left.polish - right.polish };
   }
 
   sweepAt(x, z, intensity = 1, radiusM = 0.34, persistentGain = 0.24, wetGain = 0.85) {
@@ -87,24 +86,18 @@ export class IceField {
     const ry = (radiusM / SHEET_LEN) * (GRID_H - 1);
     const minX = Math.max(0, Math.floor(cx - rx - 1)), maxX = Math.min(GRID_W - 1, Math.ceil(cx + rx + 1));
     const minY = Math.max(0, Math.floor(cy - ry - 1)), maxY = Math.min(GRID_H - 1, Math.ceil(cy + ry + 1));
-
-    let added = 0;
     for (let gy = minY; gy <= maxY; gy++) {
       const dy = (gy - cy) / Math.max(0.5, ry);
       for (let gx = minX; gx <= maxX; gx++) {
         const dx = (gx - cx) / Math.max(0.5, rx);
         const d2 = dx * dx + dy * dy;
         if (d2 >= 1) continue;
-        const falloff = (1 - d2) * (1 - d2);
+        const f = (1 - d2) * (1 - d2);
         const idx = gy * GRID_W + gx;
-        const prev = this.polish[idx];
-        const next = Math.min(1, prev + falloff * persistentGain * intensity);
-        this.polish[idx] = next;
-        this.wet[idx] = Math.min(1, this.wet[idx] + falloff * wetGain * intensity);
-        added += next - prev;
+        this.polish[idx] = Math.min(1, this.polish[idx] + f * persistentGain * intensity);
+        this.wet[idx] = Math.min(1, this.wet[idx] + f * wetGain * intensity);
       }
     }
-    this.totalSweptArea += added;
     this.dirty = true;
   }
 
@@ -114,10 +107,8 @@ export class IceField {
       const a = points[i], b = points[i + 1];
       const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.08));
       for (let s = 0; s <= steps; s++) {
-        const t = s / steps;
-        const prog = (i + t) / (points.length - 1);
-        const wetW = wetTailRatio > 0 && prog >= 1 - wetTailRatio
-          ? ((prog - (1 - wetTailRatio)) / wetTailRatio) * 1.15 : 0;
+        const t = s / steps, prog = (i + t) / (points.length - 1);
+        const wetW = wetTailRatio > 0 && prog >= 1 - wetTailRatio ? ((prog - (1 - wetTailRatio)) / wetTailRatio) * 1.15 : 0;
         this.sweepAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, intensity, radiusM, 0.38, wetW * 0.95);
       }
     }
@@ -138,13 +129,13 @@ export class IceField {
   }
 
   syncTexture() {
-    const data = this.texData;
+    const d = this.texData;
     for (let i = 0; i < this.polish.length; i++) {
       const o = i * 4;
-      data[o] = Math.min(255, Math.round(this.polish[i] * 255));
-      data[o + 1] = Math.min(255, Math.round(this.wet[i] * 255));
-      data[o + 2] = Math.min(255, Math.round(this.pebble[i] * 255));
-      data[o + 3] = 255;
+      d[o] = Math.min(255, Math.round(this.polish[i] * 255));
+      d[o + 1] = Math.min(255, Math.round(this.wet[i] * 255));
+      d[o + 2] = Math.min(255, Math.round(this.pebble[i] * 255));
+      d[o + 3] = 255;
     }
     this.dirty = false;
   }

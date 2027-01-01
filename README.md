@@ -6,19 +6,19 @@
 
 **Pebble Memory Curling** is a 3D WebGL curling game built for the [make.fun Best Curling Game competition](https://make.fun/c/best-curling-game-20261228-2125?ref=ks3hjavk).
 
-## Signature Mechanic: Two-Way Pebble Memory ("Ride the Seam")
+## Signature Mechanic: Two-Way Pebble Memory & Per-Venue Living Ice
 
-Every sweep transforms the pebbled ice for the rest of the End:
-- **Mirror Fast Lane**: Sweeping melts and polishes the center of the track (`+28%` glide, `-45%` curl), reflecting warm overhead rink lamps along the glossy lane.
-- **Frost Seam Edge-Hook**: Grazing the frosted boundary ridge between polished glass and fresh pebble creates asymmetrical running-band drag that hooks subsequent stones sharply around guards.
-- **Pebble Ice-Reader Lens (`[I]`) & Hog-to-Hog Split Clock (`14.4s • DRAW`)**: Read fast lanes, seam ridges, and live split times like a championship Skip.
+Every sweep permanently reshapes the pebbled ice for the rest of the End:
+- **Mirror Fast Lane**: Sweeping melts crystalline pebble into glossy glass ice (`+28%` glide, `-45%` curl), reflecting overhead brass lamps along the swept path.
+- **Frost Seam Edge-Hook**: Grazing the frosted ridge along a swept lane's boundary creates asymmetrical running-band drag that hooks subsequent stones around guards.
+- **Per-Venue Living Ice Profiles**: *Highland Barn* (Heavy Swingy Ice), *Frozen Fjord* (Keen Fast Glacier Ice), *Grand Bonspiel Arena* (Tournament True Ice), and *Alpine Glass Pavilion* (Sun-Side Melt Ice where morning sun warms the right wing).
+- **Ice-Reader Telestrator Lens (`[I]`)**, **Hog-to-Hog Split Stopwatch (`14.4s • DRAW`)**, and **Olympic Shot Execution % (`EXEC 96%`)**.
 
 ## Features
 
-- **Sculpted 3D Broadcast Presentation** (`game/rink3d.js`, `game/shaders.js`, `game/textures.js`): numbered Ailsa Craig Scottish granite stones (`1–8`) with brushed striking bands and gooseneck handles, Highland knit-toque sweepers with tapered hickory brooms & brass ferrules, sub-surface translucent ice parallax, diegetic Skip's Chalk Calls, and a 3D Brass Measuring Caliper.
-- **Authentic Curling Physics, Rules & Tactical Skip AI** (`game/iceField.js`, `game/physics.js`, `game/rules.js`, `game/ai.js`): In-Turn / Out-Turn curl, Seam Edge-Hook torque, elastic granite collisions, hog-line & back-line rules, **5-Rock Free Guard Zone (FGZ)** restoration, Hammer advantage, **4-Venue Grand Bonspiel Career**, 4/8-End Matches, 2-Player Hotseat, and **12 Named Hammer Puzzles**.
-- **4 Hand-Crafted Character Rinks** (`game/venues.js`): *Highland Timber Barn (1924)*, *Frozen Fjord Lantern Rink*, *Grand Bonspiel Arena*, and *Alpine Glass Pavilion*.
-- **Club Hang-Board HUD & Procedural Web Audio** (`game/hud.js`, `game/audio.js`): wooden hang-board scoreboard with hanging end cards and Brass Hammer badge, full-sheet strip radar, hog-to-hog split clock, and synthesized granite rumble, sweeping swish, clacks & brass scoring bell.
+- **Exhibition-Grade 3D Overhead Broadcast (`game/rink3d.js`, `game/shaders.js`, `game/textures.js`)**: unobstructed 12-foot house framing, staggered oak floorboards with peg nails, wooden rinkside stone racks with unused stones & leaning hickory brooms, organic curved fjord snowbanks & starlit fjord water, championship arena rubber matting & `SHEET B` frosted glass dashers, sculpted Highland knit-toque sweepers, numbered Ailsa Craig granite stones (`1–8`), and an engraved 3D Brass Measuring Caliper.
+- **Deep Authentic Curling (`game/iceField.js`, `game/physics.js`, `game/rules.js`, `game/ai.js`)**: **8 Named Rival Skips & 8-Club Bonspiel Ladder**, 8 real Skip Shot Calls with Olympic `%` execution grading, **5-Rock Free Guard Zone (FGZ)** restoration, Hammer advantage, **16 Named Tactical Hammer Puzzles**, 4/6/8-End Matches, and 2-Player Hotseat.
+- **Black-Enamel & Brass Club Hang-Board HUD & Procedural Web Audio (`game/hud.js`, `game/audio.js`)**: slimmer scoreboard, full-sheet radar, split clock, and synthesized granite rumble, sweeping swish, clacks & scoring brass bell.
 
 ## Play Locally
 
@@ -33,4 +33,4 @@ node serve.ts
 - **Weight Slider / `W`/`S` / `↑`/`↓` / `1`–`5`**: Choose weight (`Guard`, `Draw`, `Back`, `Hack`, `Peel`).
 - **`Q` / `E` or Turn Toggle**: Switch `IN-TURN ↻` and `OUT-TURN ↺`.
 - **Deliver Button or `Space` / `Enter`**: Deliver stone; **Hold `Space` or Mouse Click** while sliding to sweep hard!
-- **`I`**: Toggle Pebble Memory Ice-Reader Lens • **`C`**: Toggle Broadcast / Overhead House camera • **`M`**: Mute audio.
+- **`I`**: Toggle Pebble Ice Lens • **`C`**: Toggle Broadcast / Overhead House camera • **`M`**: Mute audio.

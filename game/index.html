@@ -9,15 +9,17 @@
 <body>
   <canvas id="rink-canvas"></canvas>
 
-  <!-- Top Wooden Club Hang-Board Scoreboard -->
+  <!-- Slim Black-Enamel & Brass Curling Club Hang-Board Scoreboard -->
   <header id="hangboard" class="hangboard">
     <div class="hb-left">
       <div class="hb-end-pill">
         <span class="hb-end-label">END</span>
         <span id="hud-end" class="hb-end-val">1 / 4</span>
       </div>
-      <div id="hud-fgz" class="hb-badge fgz-badge" title="5-Rock Free Guard Zone Active">FGZ</div>
-      <div id="hud-venue" class="hb-venue-tag">Highland Barn</div>
+      <div class="hb-sub-row">
+        <span id="hud-fgz" class="hb-badge fgz-badge" title="5-Rock Free Guard Zone">FGZ</span>
+        <span id="hud-venue" class="hb-venue-tag">Highland Barn</span>
+      </div>
     </div>
 
     <div class="hb-board" aria-label="Club Hang-Board Scoreboard">
@@ -32,7 +34,7 @@
           <span class="stone-dot red"></span>
           <span class="team-name">HIGHLAND RED</span>
           <span id="hammer-red" class="hammer-badge" title="Hammer (Last Rock Advantage)">
-            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
               <path fill="currentColor" d="M2 19.6 4.4 22l9.2-9.2 1.8 1.8 2.8-2.8-1.4-1.4 3.6-3.6-2.8-2.8-3.6 3.6-1.4-1.4-2.8 2.8 1.8 1.8L2 19.6z"/>
             </svg>
             HAMMER
@@ -48,7 +50,7 @@
           <span class="stone-dot gold"></span>
           <span class="team-name">NORDIC GOLD</span>
           <span id="hammer-gold" class="hammer-badge hidden" title="Hammer (Last Rock Advantage)">
-            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
               <path fill="currentColor" d="M2 19.6 4.4 22l9.2-9.2 1.8 1.8 2.8-2.8-1.4-1.4 3.6-3.6-2.8-2.8-3.6 3.6-1.4-1.4-2.8 2.8 1.8 1.8L2 19.6z"/>
             </svg>
             HAMMER
@@ -68,21 +70,21 @@
     </div>
   </header>
 
-  <!-- Floating Tactical Callout Banner -->
+  <!-- Sleek Left Full-Sheet Strip Radar + Hog-to-Hog Split Clock -->
+  <aside id="radar-wrap" class="radar-wrap">
+    <div class="radar-title">SHEET</div>
+    <canvas id="radar-canvas" width="76" height="304"></canvas>
+    <div id="hud-split" class="split-clock" title="Hog-to-Hog Split Stopwatch">14.4s • DRAW</div>
+    <div id="hud-exec" class="exec-badge" title="Olympic Shot Execution Grade">EXEC 94%</div>
+  </aside>
+
+  <!-- Compact Broadcast Status Pill (Anchored cleanly above bottom dock — ZERO overlap with house!) -->
   <div id="callout" class="callout hidden">
     <span id="callout-title" class="callout-title"></span>
     <span id="callout-sub" class="callout-sub"></span>
   </div>
 
-  <!-- Sleek Left Full-Sheet Strip Radar + Hog-to-Hog Split Stopwatch -->
-  <aside id="radar-wrap" class="radar-wrap">
-    <div class="radar-title">SHEET</div>
-    <canvas id="radar-canvas" width="76" height="304"></canvas>
-    <div id="hud-split" class="split-clock" title="Hog-to-Hog Split Stopwatch">14.4s • DRAW</div>
-    <div class="radar-legend"><span class="rl-swatch"></span><span>PEBBLE LANE</span></div>
-  </aside>
-
-  <!-- Bottom Shot & Sweep Control Bar -->
+  <!-- Bottom Shot & Sweep Control Dock -->
   <footer id="controls-bar" class="controls-bar">
     <div class="ctrl-section turn-section">
       <div class="ctrl-label">HANDLE TURN</div>
@@ -132,34 +134,31 @@
     </div>
   </section>
 
-  <!-- Main Club Title & Mode Menu -->
+  <!-- Club Title & Mode Menu -->
   <div id="menu-overlay" class="menu-overlay">
     <div class="menu-card">
       <div class="menu-crest">EST. 1924 • PEBBLE MEMORY CURLING</div>
       <h1 class="menu-title">PEBBLE MEMORY <span>CURLING</span></h1>
       <p class="menu-pitch">
-        Every sweep polishes a <strong>Mirror Fast Lane</strong> into the pebbled ice and raises subtle
-        <strong>Frost Seam Ridges</strong> — ride the center for extra glide or graze the seam to hook sharply around guards.
+        Every sweep polishes a <strong>Mirror Fast Lane</strong> and raises frosted <strong>Seam Ridges</strong> across
+        living venue ice — ride the polished lane for extra glide or graze the seam to hook around guards.
       </p>
-
       <div class="menu-grid">
         <div class="menu-col">
-          <div class="menu-sec-label">BONSPIEL &amp; MATCH MODES</div>
-          <button class="mode-btn" data-mode="career"><strong>4-Venue Grand Bonspiel Career</strong><span>Tour all 4 rinks vs Tactical Skip AI</span></button>
-          <button class="mode-btn" data-mode="quick"><strong>4-End Quick Match</strong><span>Hammer, 5-Rock FGZ &amp; Hog Split Clock</span></button>
-          <button class="mode-btn" data-mode="full"><strong>8-End Championship</strong><span>Full club hang-board match vs Skip AI</span></button>
+          <div class="menu-sec-label">BONSPIEL &amp; LADDER MODES</div>
+          <button class="mode-btn" data-mode="ladder"><strong>8-Club Bonspiel Ladder</strong><span>Face 8 named Rival Skips across all 4 rinks</span></button>
+          <button class="mode-btn" data-mode="quick"><strong>4-End Quick Match</strong><span>Hammer, 5-Rock FGZ &amp; Shot Execution %</span></button>
+          <button class="mode-btn" data-mode="full"><strong>8-End Championship</strong><span>Full club hang-board match vs Tactical Skip</span></button>
           <button class="mode-btn" data-mode="pvp"><strong>2-Player Local Hotseat</strong><span>Highland Red vs Nordic Gold pass-and-play</span></button>
 
-          <div class="menu-sec-label" style="margin-top:8px;">CHARACTER RINKS</div>
+          <div class="menu-sec-label" style="margin-top:8px;">4 LIVING ICE RINKS</div>
           <div id="venue-picker" class="venue-picker"></div>
         </div>
-
         <div class="menu-col">
-          <div class="menu-sec-label">12 NAMED HAMMER PUZZLES</div>
+          <div class="menu-sec-label">16 NAMED HAMMER PUZZLES</div>
           <div id="challenge-list" class="challenge-list"></div>
         </div>
       </div>
-
       <div class="menu-footer">
         Drag Ice to Aim • W/S Weight • Q/E Turn • Space Deliver &amp; Sweep • I Pebble Ice Lens • C Camera
       </div>
